@@ -260,8 +260,8 @@ export function browserIdentity({ userAgentData = null, userAgent = "" } = {}) {
   }
 
   const patterns = [
-    ["Microsoft Edge", /Edg\/([\d.]+)/],
-    ["Firefox", /Firefox\/([\d.]+)/],
+    ["Microsoft Edge", /Edg(?:A|iOS)?\/([\d.]+)/],
+    ["Firefox", /(?:Firefox|FxiOS)\/([\d.]+)/],
     ["Chrome", /(?:Chrome|CriOS)\/([\d.]+)/],
     ["Safari", /Version\/([\d.]+).*Safari/],
   ];

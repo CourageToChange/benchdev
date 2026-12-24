@@ -225,3 +225,18 @@ test("no user-facing string hardcodes a duration", async () => {
   assert.deepEqual(offenders, [],
     `a duration is typed into user-facing copy instead of derived:\n  ${offenders.join("\n  ")}`);
 });
+
+test("iPhone and Android browsers are not mislabelled as Safari, Chrome or unknown", () => {
+  const ios = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const cases = [
+    [`${ios} FxiOS/143.0 Mobile/15E148 Safari/605.1.15`, "Firefox", "143"],
+    [`${ios} Version/18.0 EdgiOS/140.0.3485.66 Mobile/15E148 Safari/605.1.15`, "Microsoft Edge", "140"],
+    [`${ios} CriOS/141.0.7390.41 Mobile/15E148 Safari/604.1`, "Chrome", "141"],
+    [`${ios} Version/18.6 Mobile/15E148 Safari/604.1`, "Safari", "18"],
+    ["Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 EdgA/139.0.0.0", "Microsoft Edge", "139"],
+  ];
+
+  for (const [userAgent, name, version] of cases) {
+    assert.deepEqual(browserIdentity({ userAgent }), { name, version });
+  }
+});

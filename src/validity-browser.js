@@ -2,10 +2,6 @@ export function readPerformanceTimestamp() {
   return performance.now();
 }
 
-export function readVisibilityState() {
-  return document.visibilityState;
-}
-
 export function observeVisibilityStates(onReading) {
   const record = () => onReading(document.visibilityState);
 
@@ -28,18 +24,6 @@ export function readWebGlRenderer(gl) {
       ? null
       : gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL),
   };
-}
-
-export function readWebGlContextLost(gl) {
-  return gl.isContextLost();
-}
-
-export function observeWebGlContextLoss(canvas, onReading) {
-  const record = (event) => onReading(event);
-
-  canvas.addEventListener("webglcontextlost", record);
-
-  return () => canvas.removeEventListener("webglcontextlost", record);
 }
 
 export function requestIdleCadenceReading(onReading) {

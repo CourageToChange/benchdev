@@ -18,6 +18,7 @@ import {
 import { measureSustainedAndRecovery } from "./sustained-browser.js";
 import {
   estimateEffectiveTimerClamp,
+  evaluateStoppedRun,
   evaluateValidity,
   probeEffectiveTimerClamp,
 } from "./validity.js";
@@ -28,6 +29,7 @@ import {
 } from "./validity-browser.js";
 import { measureCpuJsSingleThread } from "./workloads/cpu-browser.js";
 import { measureCpuParallelism } from "./workloads/cpu-parallel-browser.js";
+import { CPU_WORK_UNIT_MAXIMUM_MS } from "./workloads/cpu-timing.js";
 import { measureCpuWasmSingleThread } from "./workloads/cpu-wasm-browser.js";
 import { measureGpuWorkload } from "./workloads/gpu-browser.js";
 
@@ -92,6 +94,21 @@ function collectIdleCadence(resources, frameCount) {
   });
 }
 
+// Many phones turn the screen off after 30 seconds or so without a touch. That hides the tab, which
+// rightly invalidates the run, so a Full run often could not finish there. Best effort: a browser may
+// lack the API or refuse it (battery saver), and the run is then exactly what it was before.
+export async function holdScreenAwake(resources, wakeLock = navigator.wakeLock) {
+  try {
+    const lock = await wakeLock?.request("screen");
+
+    if (lock) {
+      resources.registerDisposable(() => lock.release());
+    }
+  } catch {
+    // Refused. The visibility check still protects the result.
+  }
+}
+
 function phaseReporter(runLength, onPhase) {
   const phases = BENCHMARK_PHASES[runLength];
 
@@ -153,6 +170,31 @@ function diagnosticSummary({
   });
 }
 
+function stoppedRunReport({ validity, previewMode, timerSamples, message }) {
+  const result = createInvalidRunResult({
+    protocolVersion: BENCHMARK_PROTOCOL_VERSION,
+    baselineVersion: BASELINES.baselineVersion,
+    previewMode,
+    reasons: validity.reasons,
+  });
+
+  return Object.freeze({
+    result,
+    scoreDetails: null,
+    validity,
+    sustained: null,
+    diagnostics: Object.freeze({
+      result,
+      validityReasons: validity.reasonDetails,
+      message,
+      environment: Object.freeze({
+        effectiveTimerClampMs: estimateEffectiveTimerClamp(timerSamples),
+        timerSampleCount: timerSamples.length,
+      }),
+    }),
+  });
+}
+
 async function executeBenchmark({
   resources,
   runner,
@@ -167,6 +209,7 @@ async function executeBenchmark({
   const visibilityStates = [];
   const stopVisibilityObserver = observeVisibilityStates((state) => visibilityStates.push(state));
   const visibilityRegistration = resources.registerDisposable(stopVisibilityObserver);
+  void holdScreenAwake(resources);
   const readings = {
     timerSamples: null,
     beforeTimestamps: null,
@@ -180,6 +223,13 @@ async function executeBenchmark({
   const operations = {
     async environment() {
       readings.timerSamples = probeEffectiveTimerClamp(() => performance.now());
+
+      // Every CPU unit is sized to end within this maximum, so a coarser clock can never score.
+      // Stop here: calibration would read a zero duration and end the run as an unexplained fault.
+      if (estimateEffectiveTimerClamp(readings.timerSamples) > CPU_WORK_UNIT_MAXIMUM_MS) {
+        throw new Error("The browser timer is too coarse for the smallest work unit");
+      }
+
       readings.beforeTimestamps = await collectIdleCadence(
         resources,
         SUSTAINED_IDLE_CADENCE_FRAME_COUNT,
@@ -240,7 +290,29 @@ async function executeBenchmark({
       reportPhase(step.startPhase);
     }
 
-    await operations[step.id]();
+    try {
+      await operations[step.id]();
+    } catch (error) {
+      const stopped = readings.timerSamples === null ? null : evaluateStoppedRun({
+        visibilityStates,
+        timer: {
+          samples: readings.timerSamples,
+          shortestWorkUnitMs: CPU_WORK_UNIT_MAXIMUM_MS,
+        },
+        webGlContextLost: runner.inspect().webGlContexts.some(({ isContextLost }) => isContextLost),
+      });
+
+      if (stopped === null) {
+        throw error;
+      }
+
+      return stoppedRunReport({
+        validity: stopped,
+        previewMode,
+        timerSamples: readings.timerSamples,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   const {

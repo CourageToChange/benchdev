@@ -613,12 +613,12 @@ th:last-child {
 }
 
 .comparison-table {
-  min-width: 1040px;
+  min-width: 900px;
 }
 
 .comparison-table th,
 .comparison-table td {
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-1);
 }
 
 .comparison-table thead th {
@@ -627,19 +627,18 @@ th:last-child {
 }
 
 .comparison-table .comparison-device {
-  width: 240px;
+  width: 190px;
   color: var(--color-text-primary);
   font-family: var(--font-primary);
   text-align: left;
 }
 
 .comparison-table .comparison-detected {
-  width: 300px;
+  width: 280px;
   text-align: left;
 }
 
 .comparison-table .comparison-score {
-  min-width: 104px;
   text-align: right;
 }
 
@@ -723,6 +722,15 @@ th:last-child {
 
 .sustained-verdict.verdict-held-steady {
   color: var(--color-state-ok);
+}
+
+/* The rule touched the button above it on the first screen. */
+.button-primary + details {
+  margin-block-start: var(--space-4);
+}
+
+.comparison-table thead th:nth-child(n + 3) {
+  text-align: right;
 }
 
 details {

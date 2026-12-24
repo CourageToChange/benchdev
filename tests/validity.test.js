@@ -5,6 +5,7 @@ import { createInvalidRunResult } from "../src/result.js";
 import {
   CONFIDENCE_NOTES,
   estimateEffectiveTimerClamp,
+  evaluateStoppedRun,
   evaluateValidity,
   INVALIDATION_CONDITIONS,
   isSoftwareRenderer,
@@ -241,4 +242,30 @@ test("invalid reason ids pass directly into the existing RunResult contract", ()
   assert.equal(result.kind, "invalid");
   assert.deepEqual(result.reasons, ["wasm-hash-mismatch"]);
   assert.equal("score" in result, false);
+});
+
+test("a run stopped by a coarse timer or a lost graphics context names that reason", () => {
+  const stopped = (overrides) => evaluateStoppedRun({
+    visibilityStates: ["visible"],
+    timer: { samples: [0, 0.1], shortestWorkUnitMs: 10 },
+    webGlContextLost: false,
+    ...overrides,
+  });
+
+  assert.equal(stopped({}), null, "an unknown fault must stay a fault");
+  assert.equal(stopped({ visibilityStates: ["hidden"] }), null);
+  assert.deepEqual(
+    stopped({ timer: { samples: [0, 100], shortestWorkUnitMs: 10 } }).reasons,
+    ["timer-clamp-too-coarse"],
+  );
+  // The probe can give up before a very coarse clock moves at all.
+  assert.deepEqual(
+    stopped({ timer: { samples: [0, 0], shortestWorkUnitMs: 10 } }).reasons,
+    ["timer-clamp-too-coarse"],
+  );
+  assert.deepEqual(stopped({ webGlContextLost: true }).reasons, ["webgl-context-lost"]);
+  assert.deepEqual(
+    stopped({ webGlContextLost: true, visibilityStates: ["visible", "hidden"] }).reasons,
+    ["tab-backgrounded", "webgl-context-lost"],
+  );
 });

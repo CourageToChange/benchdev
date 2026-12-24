@@ -5,7 +5,7 @@ import {
 } from "../benchmark-browser.js";
 import { createComparisonTableState, readCorpus } from "../corpus.js";
 import { BENCHMARK_PROTOCOL_VERSION } from "../result.js";
-import { SCORE_FACTORS, SCORING_VERSION } from "../scoring.js";
+import { SCORE_FACTORS, SCORE_UNIT, SCORING_VERSION } from "../scoring.js";
 import { detectPreviewMode } from "../workloads/gpu-browser.js";
 import {
   browserIdentity,
@@ -211,11 +211,14 @@ function beginFromIdle() {
 // UX-15, Gate 3: focus landed on <body> after idle->consent, consent->running and Escape-cancel.
 // The correct pattern was already implemented on the two terminal screens and simply not applied
 // to the other three, so a keyboard user had to Tab from the top of the document each time.
-function renderIdle(statusText = null) {
+function renderIdle(statusText = null, { focus = true } = {}) {
   stopLiveUi();
   clearScreen("idle");
   setResultWidth(false);
   const section = element("section");
+  const notice = statusText === null
+    ? null
+    : announce(element("p", "notice-block", statusText));
   append(
     section,
     element("p", "lede", "A local CPU and GPU benchmark. One score, with every measured part shown."),
@@ -223,12 +226,20 @@ function renderIdle(statusText = null) {
     // UX-10, Gate 3: this text ("The run was cancelled") was announced to NOBODY. It is the only
     // evidence a keyboard user gets that Escape worked, and Escape is the keyboard cancel path, so
     // the group that most needs the message was the group not receiving it.
-    statusText === null ? null : announce(element("p", "notice-block", statusText)),
+    notice,
     createRunLengthControl(),
     createButton("Run device benchmark", "button-primary", beginFromIdle),
     createRefusalDisclosure(),
   );
   screenRoot.append(section);
+
+  // Every way back here removes the button that had focus. The first load must not take focus.
+  if (notice !== null) {
+    notice.tabIndex = -1;
+    notice.focus();
+  } else if (focus) {
+    section.querySelector("input:checked").focus();
+  }
 }
 
 function consentCopy() {
@@ -521,7 +532,7 @@ function createSubscoreTable(result) {
   const head = element("thead");
   const headRow = element("tr");
   const body = element("tbody");
-  append(headRow, element("th", null, "Measured part"), element("th", null, "Sub-score"));
+  append(headRow, element("th", null, "Measured part"), element("th", null, SCORE_UNIT));
   headRow.children[0].scope = "col";
   headRow.children[1].scope = "col";
   head.append(headRow);
@@ -531,7 +542,7 @@ function createSubscoreTable(result) {
     append(
       row,
       element("td", null, MEASUREMENT_LABELS[subScore.id] ?? subScore.id),
-      element("td", null, `${formatMeasuredValue(subScore.value)} ${subScore.unit}`),
+      element("td", null, formatMeasuredValue(subScore.value)),
     );
     body.append(row);
   }
@@ -804,7 +815,7 @@ function comparisonScoreCell(measurement) {
     "comparison-score",
     measurement === undefined
       ? "Not scored"
-      : `${formatMeasuredValue(measurement.value)} ${measurement.unit}`,
+      : formatMeasuredValue(measurement.value),
   );
 }
 
@@ -859,7 +870,7 @@ function createComparisonSection(report) {
   append(
     section,
     element("h3", null, "Named device comparison"),
-    element("p", "comparison-intro", "Claimed labels are human supplied. Detected details are browser observations."),
+    element("p", "comparison-intro", "Claimed labels are human supplied. Detected details are browser observations. Scores are in BenchDev points."),
     content,
   );
 
@@ -961,7 +972,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 if (startupFailure === null) {
-  renderIdle();
+  renderIdle(null, { focus: false });
 } else {
   // Say what happened, in the same voice as the unscored screen: no blame, no jargon, and the
   // mechanism stated so somebody can act on it.

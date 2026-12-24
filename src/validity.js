@@ -299,6 +299,31 @@ export function evaluateValidity(readings) {
   });
 }
 
+// For a run that stops before every reading exists. Without this the visitor is told only that
+// "an operation ended", although the cause is one the inventory above already names.
+// Returns null when neither cause applies, so an unknown fault still surfaces as a fault.
+export function evaluateStoppedRun({ visibilityStates, timer, webGlContextLost }) {
+  assertFiniteTimestamps(timer?.samples, "timer samples", true);
+
+  const causes = {
+    "timer-clamp-too-coarse": timerClampIsTooCoarse({ timer }),
+    "webgl-context-lost": webGlContextLost === true,
+  };
+
+  if (!Object.values(causes).includes(true)) {
+    return null;
+  }
+
+  // A phone can drop the graphics context because the tab was left, so report both.
+  causes["tab-backgrounded"] = tabWasBackgrounded({ visibilityStates });
+
+  return checkedReport(INVALIDATION_CONDITIONS.map(({ id, text }) => ({
+    id,
+    text,
+    evaluate: () => causes[id] === true,
+  })));
+}
+
 export function evaluateSustainedValidity(readings) {
   if (readings === null || typeof readings !== "object" || Array.isArray(readings)) {
     throw new TypeError("Sustained validity readings must be an object");

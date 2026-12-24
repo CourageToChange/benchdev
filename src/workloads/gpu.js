@@ -1,6 +1,5 @@
 export const GPU_RENDER_TARGET_PX = Object.freeze({ width: 1280, height: 720 });
 export const GPU_PREVIEW_SURFACE_PX = Object.freeze({ width: 320, height: 180 });
-export const GPU_PREVIEW_BLITS_PER_WORK_UNIT = 1;
 export const GPU_WEBGL2_CONTEXT_ATTRIBUTES = Object.freeze({
   alpha: false,
   antialias: false,
@@ -242,7 +241,6 @@ export function deriveGpuWorkloadPlan({ previewMode, effectiveTimerClampMs }) {
     previewMode,
     renderTargetPx: GPU_RENDER_TARGET_PX,
     previewSurfacePx: GPU_PREVIEW_SURFACE_PX,
-    previewBlitsPerWorkUnit: GPU_PREVIEW_BLITS_PER_WORK_UNIT,
     contextAttributes: GPU_WEBGL2_CONTEXT_ATTRIBUTES,
     complexityLevels: GPU_COMPLEXITY_LEVELS,
     workUnitsPerTimedUnitLevels: GPU_WORK_UNITS_PER_TIMED_UNIT_LEVELS,
